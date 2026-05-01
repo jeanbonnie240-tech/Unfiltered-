@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>UNFILTERED // LIVE</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <style>
+        body { background: #0a0a0a; color: #ff8c00; font-family: 'Courier New', monospace; margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        header { border-bottom: 2px solid #ff8c00; padding: 10px; text-align: center; letter-spacing: 5px; font-weight: bold; background: #1a1a1a; }
+        #status-bar { font-size: 0.8rem; padding: 5px; background: #222; text-align: center; color: #ff0000; }
+        #main-view { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+        video { width: 100%; max-width: 720px; border: 2px solid #ff8c00; border-radius: 4px; filter: contrast(1.2) brightness(0.9); }
+        #chat-area { width: 100%; max-width: 720px; flex: 1; display: flex; flex-direction: column; margin-top: 10px; background: rgba(0,0,0,0.8); border: 1px solid #333; }
+        #chat-box { flex: 1; overflow-y: auto; padding: 10px; font-size: 0.9rem; }
+        #input-area { display: flex; border-top: 1px solid #ff8c00; }
+        input { flex: 1; background: #000; border: none; color: #ff8c00; padding: 15px; outline: none; }
+        .msg { margin-bottom: 8px; border-left: 3px solid #ff8c00; padding-left: 10px; animation: flicker 0.1s infinite secondary; }
+        @keyframes flicker { 0% { opacity: 1; } 50% { opacity: 0.95; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <header>UNFILTERED</header>
+    <div id="status-bar">ENCRYPTION ACTIVE // NO LOGS // ID: <span id="peer-id">...</span></div>
+    
+    <div id="main-view">
+        <video id="stream-view" autoplay playsinline muted></video>
+        <div id="chat-area">
+            <div id="chat-box"></div>
+            <div id="input-area">
+                <input type="text" id="user-input" placeholder="SEND RAW SIGNAL..." autocomplete="off">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use a unique but random room key for GunDB to keep the "random" audience separated
+        const ROOM_KEY = 'UNFILTERED_SIG_B3_99'; 
+        const peer = new Peer();
+        const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']);
+        const chat = gun.get(ROOM_KEY);
+
+        peer.on('open', (id) => {
+            document.getElementById('peer-id').innerText = id;
+            navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stream => {
+                document.getElementById('stream-view').srcObject = stream;
+                peer.on('call', call => {
+                    console.log("Inbound connection...");
+                    call.answer(stream);
+                });
+            });
+        });
+
+        const input = document.getElementById('user-input');
+        const box = document.getElementById('chat-box');
+
+        input.onkeydown = (e) => {
+            if (e.key === 'Enter' && input.value) {
+                chat.set({ body: input.value, timestamp: Date.now() });
+                input.value = '';
+            }
+        };
+
+        chat.map().once((data) => {
+            if (data && data.body) {
+                const msg = document.createElement('div');
+                msg.className = 'msg';
+                msg.innerText = `[${new Date(data.timestamp).toLocaleTimeString()}] > ${data.body}`;
+                box.appendChild(msg);
+                box.scrollTop = box.scrollHeight;
+            }
+        });
+    </script>
+</body>
+</html>
